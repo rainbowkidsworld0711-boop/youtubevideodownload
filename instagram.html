@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IG Downloader Pro — Reels, Video, Audio, GIF & Batch Downloader</title>
+  <meta name="description" content="Download public Instagram Reels, Videos, IGTV, and Stories in MP4, MP3, M4A, or GIF. Includes trim, batch ZIP, and caption copy." />
+  <link rel="manifest" href="/manifest.json" />
+  <style>
+    :root {
+      --bg: #0b0d12; --card: #141821; --border: #252b3b; --text: #f3f4f6; --muted: #9ca3af;
+      --accent: #e1306c; --accent-hover: #c1255a; --green: #10b981;
+    }
+    body.light { --bg: #f4f6fb; --card: #ffffff; --border: #e2e8f0; --text: #0f172a; --muted: #64748b; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; padding: 28px 16px; transition: 0.2s; }
+    .container { max-width: 780px; margin: 0 auto; }
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+    h1 { font-size: 1.7rem; font-weight: 800; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+    .tab { background: var(--card); color: var(--muted); border: 1px solid var(--border); padding: 8px 16px; border-radius: 10px; cursor: pointer; font-weight: 600; }
+    .tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 20px; margin-bottom: 18px; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; }
+    input, select, textarea { background: var(--bg); border: 1px solid var(--border); color: var(--text); padding: 11px 13px; border-radius: 10px; font-size: 0.95rem; outline: none; }
+    input[type="text"], textarea { flex: 1; min-width: 220px; }
+    button.primary { background: var(--accent); color: #fff; border: none; padding: 11px 20px; border-radius: 10px; font-weight: 700; cursor: pointer; }
+    button.secondary { background: transparent; color: var(--text); border: 1px solid var(--border); padding: 9px 14px; border-radius: 10px; cursor: pointer; font-weight: 600; }
+    .meta { display: flex; gap: 16px; margin-top: 16px; align-items: flex-start; flex-wrap: wrap; }
+    .meta img { width: 150px; border-radius: 10px; }
+    .badge { display: inline-block; background: var(--accent); color: #fff; font-size: 0.75rem; padding: 2px 8px; border-radius: 99px; font-weight: 700; margin-bottom: 6px; }
+    .progress-wrap { margin-top: 14px; }
+    .progress-bar { height: 10px; background: var(--border); border-radius: 99px; overflow: hidden; }
+    .progress-fill { height: 100%; width: 0%; background: var(--green); transition: width 0.2s; }
+    .status { margin-top: 10px; font-size: 0.9rem; color: var(--muted); }
+    .status.ok { color: var(--green); }
+    .status.err { color: #f87171; }
+    .hidden { display: none; }
+    .notice { font-size: 0.82rem; color: var(--muted); text-align: center; margin: 16px 0; }
+    footer { text-align: center; font-size: 0.85rem; color: var(--muted); margin-top: 20px; }
+    footer a { color: var(--accent); text-decoration: none; margin: 0 8px; }
+    .item { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 0.9rem; }
+    .item a { color: var(--green); font-weight: 600; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Media Downloader Pro</h1>
+        <p style="color:var(--muted);font-size:0.9rem;">YouTube & Instagram Downloader</p>
+      </div>
+      <div class="row" style="align-items:center;">
+        <a href="/" class="tab" style="text-decoration:none;">YouTube</a>
+        <a href="/instagram.html" class="tab active" style="text-decoration:none;">Instagram</a>
+        <button class="secondary" onclick="document.body.classList.toggle('light')">🌙 / ☀️</button>
+      </div>
+    </header>
+
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('single', this)">Single URL</button>
+      <button class="tab" onclick="switchTab('batch', this)">Batch ZIP</button>
+    </div>
+
+    <div id="tab-single" class="card">
+      <div class="row">
+        <input id="urlInput" type="text" placeholder="Paste Instagram Reel, Post, TV, or Story URL..." />
+        <button class="secondary" onclick="pasteUrl()">Paste</button>
+        <button class="primary" onclick="fetchInfo()">Fetch</button>
+      </div>
+
+      <div id="previewBox" class="hidden">
+        <div class="meta">
+          <img id="thumb" src="" alt="Preview" loading="lazy" />
+          <div style="flex:1;">
+            <span id="typeBadge" class="badge"></span>
+            <h2 id="username" style="font-size:1.05rem;margin-bottom:4px;"></h2>
+            <p id="captionPreview" style="color:var(--muted);font-size:0.85rem;margin-bottom:8px;"></p>
+            <div class="row">
+              <button class="secondary" onclick="copyCaption()">Copy Caption</button>
+              <a id="thumbDl" href="#" download target="_blank" class="secondary" style="text-decoration:none;">Cover Image</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="row" style="margin-top:14px;">
+          <select id="formatSelect" style="flex:1;">
+            <option value="video:mp4">Video (MP4 Original)</option>
+            <option value="audio:mp3">Audio Only (MP3)</option>
+            <option value="audio:m4a">Audio Only (M4A)</option>
+            <option value="gif:gif">Convert to GIF</option>
+          </select>
+          <input id="startTime" type="text" placeholder="Trim Start (e.g. 00:05)" />
+          <input id="endTime" type="text" placeholder="Trim End (e.g. 00:20)" />
+          <button class="primary" id="dlBtn" onclick="startDownload()">Download</button>
+        </div>
+      </div>
+
+      <div id="progWrap" class="progress-wrap hidden">
+        <div class="progress-bar"><div id="progFill" class="progress-fill"></div></div>
+        <p id="progText" class="status"></p>
+      </div>
+      <div id="status" class="status"></div>
+    </div>
+
+    <div id="tab-batch" class="card hidden">
+      <textarea id="batchInput" rows="4" placeholder="Paste multiple public Instagram URLs (one per line)..."></textarea>
+      <div class="row" style="margin-top:10px;">
+        <button class="primary" onclick="downloadBatch()">Download All as ZIP</button>
+      </div>
+      <div id="batchStatus" class="status"></div>
+    </div>
+
+    <div id="historyCard" class="card hidden">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <h3 style="font-size:1rem;">Recent Downloads</h3>
+        <button class="secondary" onclick="localStorage.removeItem('ig_hist');renderHistory()">Clear</button>
+      </div>
+      <div id="historyList"></div>
+    </div>
+
+    <p class="notice">Only download content you own or have permission to use. Private content is not supported. We are not affiliated with Instagram.</p>
+    <footer>
+      <a href="/legal.html#terms">Terms of Use</a>
+      <a href="/legal.html#privacy">Privacy Policy</a>
+      <a href="/legal.html#dmca">DMCA / Report Abuse</a>
+    </footer>
+  </div>
+
+  <script>
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+    const urlInput = document.getElementById("urlInput");
+    const statusEl = document.getElementById("status");
+    let currentCaption = "";
+
+    function switchTab(name, btn) {
+      document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+      btn.classList.add("active");
+      ["single", "batch"].forEach(id => document.getElementById("tab-" + id).classList.toggle("hidden", id !== name));
+    }
+
+    async function pasteUrl() {
+      try { urlInput.value = await navigator.clipboard.readText(); fetchInfo(); } catch {}
+    }
+    urlInput.addEventListener("paste", () => setTimeout(fetchInfo, 100));
+
+    function setStatus(msg, type = "") { statusEl.textContent = msg; statusEl.className = "status " + type; }
+
+    async function fetchInfo() {
+      const url = urlInput.value.trim();
+      if (!url) return;
+      document.getElementById("previewBox").classList.add("hidden");
+      setStatus("Fetching Instagram post info...");
+      try {
+        const res = await fetch("/api/ig/info", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error);
+
+        document.getElementById("typeBadge").textContent = data.type + (data.duration ? ` • ${data.duration}` : "");
+        document.getElementById("thumb").src = data.thumbnail;
+        document.getElementById("thumbDl").href = data.thumbnail;
+        document.getElementById("username").textContent = "@" + data.username;
+        currentCaption = data.caption || "";
+        document.getElementById("captionPreview").textContent = currentCaption.slice(0, 140) + (currentCaption.length > 140 ? "..." : "");
+        document.getElementById("previewBox").classList.remove("hidden");
+        setStatus("Ready to download.", "ok");
+      } catch (e) { setStatus(e.message, "err"); }
+    }
+
+    function copyCaption() {
+      navigator.clipboard.writeText(currentCaption);
+      setStatus("Caption copied to clipboard!", "ok");
+    }
+
+    async function pollJob(jobId) {
+      document.getElementById("progWrap").classList.remove("hidden");
+      while (true) {
+        const res = await fetch("/api/progress/" + jobId);
+        const job = await res.json();
+        document.getElementById("progFill").style.width = (job.progress || 0) + "%";
+        document.getElementById("progText").textContent = `${job.progress || 0}% • Speed: ${job.speed || "-"} • ETA: ${job.eta || "-"}`;
+        if (job.status === "done") return job;
+        if (job.status === "error") throw new Error(job.error);
+        await new Promise(r => setTimeout(r, 1000));
+      }
+    }
+
+    async function startDownload() {
+      const url = urlInput.value.trim();
+      const [mode, ext] = document.getElementById("formatSelect").value.split(":");
+      const start = document.getElementById("startTime").value.trim();
+      const end = document.getElementById("endTime").value.trim();
+      document.getElementById("dlBtn").disabled = true;
+      setStatus("Downloading...");
+      try {
+        const res = await fetch("/api/ig/download", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url, mode, ext, start, end })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error);
+        const done = await pollJob(data.jobId);
+        setStatus(`Saved: ${done.filename}`, "ok");
+        const hist = JSON.parse(localStorage.getItem("ig_hist") || "[]");
+        hist.unshift({ filename: done.filename, downloadUrl: done.downloadUrl });
+        localStorage.setItem("ig_hist", JSON.stringify(hist.slice(0, 15)));
+        renderHistory();
+        const a = document.createElement("a"); a.href = done.downloadUrl; a.download = done.filename; a.click();
+      } catch (e) { setStatus(e.message, "err"); }
+      finally { document.getElementById("dlBtn").disabled = false; }
+    }
+
+    function renderHistory() {
+      const hist = JSON.parse(localStorage.getItem("ig_hist") || "[]");
+      const card = document.getElementById("historyCard");
+      if (!hist.length) return card.classList.add("hidden");
+      card.classList.remove("hidden");
+      document.getElementById("historyList").innerHTML = hist.map(h =>
+        `<div class="item"><span>${h.filename}</span><a href="${h.downloadUrl}" download>Save</a></div>`
+      ).join("");
+    }
+    renderHistory();
+
+    async function downloadBatch() {
+      const urls = document.getElementById("batchInput").value.split("\n").map(s => s.trim()).filter(Boolean);
+      const st = document.getElementById("batchStatus");
+      if (!urls.length) return;
+      st.textContent = `Downloading ${urls.length} items...`;
+      const filenames = [];
+      for (const u of urls) {
+        const res = await fetch("/api/ig/download", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url: u, mode: "video", ext: "mp4" })
+        });
+        const { jobId } = await res.json();
+        const done = await pollJob(jobId);
+        filenames.push(done.filename);
+      }
+      const zRes = await fetch("/api/zip", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ filenames })
+      });
+      const zData = await zRes.json();
+      const a = document.createElement("a"); a.href = zData.downloadUrl; a.download = zData.filename; a.click();
+      st.textContent = `ZIP ready: ${zData.filename}`;
+    }
+  </script>
+</body>
+</html>

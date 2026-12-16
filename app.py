@@ -22,6 +22,9 @@ log = logging.getLogger("ytdl")
 YOUTUBE_RE = re.compile(
     r"^https?://(www\.|m\.|music\.)?(youtube\.com/(watch\?.*v=|shorts/|embed/|playlist\?list=)|youtu\.be/)[\w\-?=&%/]+"
 )
+IG_RE = re.compile(
+    r"^https?://(www\.|m\.)?instagram\.com/(p|reel|reels|tv|stories|s)/[\w.\-/?=&%]+$"
+)
 
 # In-memory stores
 INFO_CACHE = {}  # url -> (timestamp, data)
@@ -254,6 +257,42 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                     if p.exists():
                         zf.write(p, arcname=p.name)
             return self._send_json(200, {"filename": zip_name, "downloadUrl": f"/downloads/{zip_name}"})
+
+        if self.path == "/api/ig/info":
+            url = (payload.get("url") or "").strip().split("?")[0]
+            if not IG_RE.match(url):
+                return self._send_json(400, {"error": "Please enter a valid public instagram.com URL."})
+            cached = INFO_CACHE.get(url)
+            if cached and time.time() - cached[0] < CACHE_TTL:
+                return self._send_json(200, cached[1])
+            try:
+                res = subprocess.run(["yt-dlp", "--dump-json", "--no-warnings", url], capture_output=True, text=True, timeout=60)
+                if res.returncode != 0:
+                    return self._send_json(400, {"error": friendly_error(res.stderr)})
+                info = json.loads(res.stdout.splitlines()[0])
+                ig_type = "Reel" if "/reel" in url else "Story" if "/stories/" in url else "IGTV" if "/tv/" in url else "Post"
+                data = {
+                    "type": ig_type,
+                    "title": info.get("title") or "Instagram Post",
+                    "username": info.get("uploader") or info.get("channel") or "instagram_user",
+                    "caption": info.get("description") or "",
+                    "thumbnail": info.get("thumbnail") or "",
+                    "duration": info.get("duration_string") or "",
+                }
+                INFO_CACHE[url] = (time.time(), data)
+                return self._send_json(200, data)
+            except Exception as e:
+                return self._send_json(500, {"error": str(e)})
+
+        if self.path == "/api/ig/download":
+            url = (payload.get("url") or "").strip().split("?")[0]
+            if not IG_RE.match(url):
+                return self._send_json(400, {"error": "Invalid Instagram URL."})
+            job_id = uuid.uuid4().hex[:10]
+            with JOBS_LOCK:
+                JOBS[job_id] = {"status": "running", "progress": 0.0, "speed": "-", "eta": "-"}
+            threading.Thread(target=run_download_job, args=(job_id, {**payload, "url": url}), daemon=True).start()
+            return self._send_json(202, {"jobId": job_id})
 
         if self.path == "/api/report":
             log.warning(f"ABUSE REPORT from {ip}: {payload}")
