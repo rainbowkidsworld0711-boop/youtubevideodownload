@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>YT Downloader — All Qualities & Audio</title>
+  <style>
+    :root {
+      --bg: #0b0d12;
+      --card: #141821;
+      --border: #252b3b;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #ff2e4c;
+      --accent-hover: #e02440;
+      --green: #10b981;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 40px 16px;
+    }
+    .container { width: 100%; max-width: 720px; }
+    h1 { font-size: 1.9rem; font-weight: 800; margin-bottom: 6px; }
+    .subtitle { color: var(--muted); margin-bottom: 24px; font-size: 0.95rem; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    .input-row { display: flex; gap: 10px; }
+    input[type="text"] {
+      flex: 1;
+      background: #0b0d12;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      outline: none;
+    }
+    input[type="text"]:focus { border-color: var(--accent); }
+    button {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      padding: 12px 20px;
+      border-radius: 10px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    button:hover { background: var(--accent-hover); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .meta { display: flex; gap: 16px; margin-top: 18px; align-items: center; }
+    .meta img { width: 160px; border-radius: 10px; object-fit: cover; }
+    .meta-info h2 { font-size: 1.05rem; margin-bottom: 6px; }
+    .meta-info p { color: var(--muted); font-size: 0.85rem; }
+    .controls { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
+    select {
+      flex: 1;
+      min-width: 180px;
+      background: #0b0d12;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 12px;
+      border-radius: 10px;
+      font-size: 0.95rem;
+    }
+    .status { margin-top: 14px; font-size: 0.9rem; color: var(--muted); }
+    .status.ok { color: var(--green); }
+    .status.err { color: #f87171; }
+    .history-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.9rem;
+    }
+    .history-item:last-child { border-bottom: none; }
+    .history-item a { color: var(--green); text-decoration: none; font-weight: 600; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>YouTube Video & Audio Downloader</h1>
+    <p class="subtitle">Unlimited local downloads in all qualities (4K, 1080p, 720p, etc.) or MP3 Audio</p>
+
+    <div class="card">
+      <div class="input-row">
+        <input id="urlInput" type="text" placeholder="Paste YouTube video URL here..." />
+        <button id="fetchBtn" onclick="fetchInfo()">Fetch</button>
+      </div>
+
+      <div id="videoBox" class="hidden">
+        <div class="meta">
+          <img id="thumb" src="" alt="Thumbnail" />
+          <div class="meta-info">
+            <h2 id="title"></h2>
+            <p id="details"></p>
+          </div>
+        </div>
+
+        <div class="controls">
+          <select id="qualitySelect"></select>
+          <button id="dlBtn" onclick="startDownload()">Download</button>
+        </div>
+      </div>
+
+      <div id="status" class="status"></div>
+    </div>
+
+    <div id="historyCard" class="card hidden">
+      <h3 style="margin-bottom: 10px; font-size: 1rem;">Downloaded Files</h3>
+      <div id="historyList"></div>
+    </div>
+  </div>
+
+  <script>
+    const urlInput = document.getElementById("urlInput");
+    const fetchBtn = document.getElementById("fetchBtn");
+    const dlBtn = document.getElementById("dlBtn");
+    const videoBox = document.getElementById("videoBox");
+    const qualitySelect = document.getElementById("qualitySelect");
+    const statusEl = document.getElementById("status");
+    const historyCard = document.getElementById("historyCard");
+    const historyList = document.getElementById("historyList");
+
+    function setStatus(msg, type = "") {
+      statusEl.textContent = msg;
+      statusEl.className = "status " + type;
+    }
+
+    async function fetchInfo() {
+      const url = urlInput.value.trim();
+      if (!url) return setStatus("Please paste a YouTube URL.", "err");
+
+      fetchBtn.disabled = true;
+      videoBox.classList.add("hidden");
+      setStatus("Fetching available qualities...");
+
+      try {
+        const res = await fetch("/api/info", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Failed to fetch");
+
+        document.getElementById("thumb").src = data.thumbnail;
+        document.getElementById("title").textContent = data.title;
+        document.getElementById("details").textContent = `${data.uploader} • ${data.duration}`;
+
+        qualitySelect.innerHTML = "";
+        data.heights.forEach((h) => {
+          const opt = document.createElement("option");
+          opt.value = `video:${h}`;
+          opt.textContent = `Video — ${h}p (MP4)`;
+          qualitySelect.appendChild(opt);
+        });
+        const audioOpt = document.createElement("option");
+        audioOpt.value = "audio:mp3";
+        audioOpt.textContent = "Audio Only — Best Quality (MP3)";
+        qualitySelect.appendChild(audioOpt);
+
+        videoBox.classList.remove("hidden");
+        setStatus("Ready! Select quality and click Download.", "ok");
+      } catch (err) {
+        setStatus(err.message, "err");
+      } finally {
+        fetchBtn.disabled = false;
+      }
+    }
+
+    async function startDownload() {
+      const url = urlInput.value.trim();
+      const [mode, val] = qualitySelect.value.split(":");
+      dlBtn.disabled = true;
+      setStatus("Downloading & processing... Please wait.");
+
+      try {
+        const res = await fetch("/api/download", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            url,
+            mode,
+            height: mode === "video" ? val : null,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Download failed");
+
+        setStatus(`Saved: ${data.filename}`, "ok");
+        historyCard.classList.remove("hidden");
+        const item = document.createElement("div");
+        item.className = "history-item";
+        item.innerHTML = `<span>${data.filename}</span><a href="${data.downloadUrl}" download>Save File</a>`;
+        historyList.prepend(item);
+
+        const a = document.createElement("a");
+        a.href = data.downloadUrl;
+        a.download = data.filename;
+        a.click();
+      } catch (err) {
+        setStatus(err.message, "err");
+      } finally {
+        dlBtn.disabled = false;
+      }
+    }
+  </script>
+</body>
+</html>
