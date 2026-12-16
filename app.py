@@ -84,7 +84,7 @@ def run_download_job(job_id: str, payload: dict):
     sub_lang = payload.get("subLang")
 
     out_template = str(DOWNLOADS_DIR / f"{job_id}_%(title)s.%(ext)s")
-    cmd = ["yt-dlp", "--no-playlist", "--newline", "--no-warnings"]
+    cmd = ["yt-dlp", "--no-playlist", "--newline", "--no-warnings", "--extractor-args", "youtube:player_client=android,web"]
 
     if start_time or end_time:
         section = f"*{start_time or '0'}-{end_time or 'inf'}"
@@ -185,7 +185,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
             try:
                 res = subprocess.run(
-                    ["yt-dlp", "--dump-json", "--no-playlist", "--no-warnings", url],
+                    ["yt-dlp", "--dump-json", "--no-playlist", "--no-warnings", "--extractor-args", "youtube:player_client=android,web", url],
                     capture_output=True, text=True, timeout=90
                 )
                 if res.returncode != 0:
