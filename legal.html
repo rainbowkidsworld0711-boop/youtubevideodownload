@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Legal, Privacy, DMCA & Report Abuse — YT Downloader Pro</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #0b0d12; color: #f3f4f6; max-width: 760px; margin: 40px auto; padding: 0 16px; line-height: 1.6; }
+    a { color: #ff2e4c; }
+    section { background: #141821; border: 1px solid #252b3b; border-radius: 12px; padding: 20px; margin-bottom: 20px; }
+    input, textarea { width: 100%; background: #0b0d12; border: 1px solid #252b3b; color: #fff; padding: 10px; border-radius: 8px; margin: 8px 0 12px; }
+    button { background: #ff2e4c; color: #fff; border: none; padding: 10px 18px; border-radius: 8px; font-weight: 700; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <p><a href="/">← Back to Downloader</a></p>
+  <h1>Legal, Privacy & DMCA</h1>
+
+  <section id="terms">
+    <h2>Terms of Use</h2>
+    <p>This tool is provided for personal, non-commercial use only. You may only download content that you own, have created, or have explicit permission from the copyright holder to download.</p>
+  </section>
+
+  <section id="privacy">
+    <h2>Privacy Policy</h2>
+    <p>We do not require accounts or store personal data. Download history is saved locally in your browser's <code>localStorage</code>. Temporary files on the server are automatically deleted after 20 minutes.</p>
+  </section>
+
+  <section id="dmca">
+    <h2>DMCA & Report Abuse</h2>
+    <p>If you believe any content is being misused, submit a report below:</p>
+    <input id="rUrl" type="text" placeholder="YouTube URL" />
+    <textarea id="rReason" rows="3" placeholder="Reason / Copyright details"></textarea>
+    <button onclick="sendReport()">Submit Report</button>
+    <p id="rMsg"></p>
+  </section>
+
+  <script>
+    async function sendReport() {
+      const url = document.getElementById("rUrl").value.trim();
+      const reason = document.getElementById("rReason").value.trim();
+      const res = await fetch("/api/report", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url, reason }),
+      });
+      const data = await res.json();
+      document.getElementById("rMsg").textContent = data.message || "Submitted.";
+    }
+  </script>
+</body>
+</html>

@@ -3,136 +3,184 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>YT Downloader — All Qualities & Audio</title>
+  <title>YT Downloader Pro — 4K MP4, WebM, MP3, Shorts & Playlist Downloader</title>
+  <meta name="description" content="Download YouTube videos in 4K, 1080p MP4, WebM, or MP3 audio. Supports Shorts, Playlists, Batch URLs, Trimming, and Subtitles." />
+  <meta property="og:title" content="YT Downloader Pro — All Qualities & Audio" />
+  <meta property="og:description" content="Fast, clean YouTube to MP4, WebM, and MP3 downloader with 4K support, trim, and playlist batching." />
+  <link rel="manifest" href="/manifest.json" />
   <style>
     :root {
-      --bg: #0b0d12;
-      --card: #141821;
-      --border: #252b3b;
-      --text: #f3f4f6;
-      --muted: #9ca3af;
-      --accent: #ff2e4c;
-      --accent-hover: #e02440;
-      --green: #10b981;
+      --bg: #0b0d12; --card: #141821; --border: #252b3b; --text: #f3f4f6; --muted: #9ca3af;
+      --accent: #ff2e4c; --accent-hover: #e02440; --green: #10b981;
+    }
+    body.light {
+      --bg: #f4f6fb; --card: #ffffff; --border: #e2e8f0; --text: #0f172a; --muted: #64748b;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
-    body {
-      background: var(--bg);
-      color: var(--text);
-      min-height: 100vh;
-      display: flex;
-      justify-content: center;
-      padding: 40px 16px;
+    body { background: var(--bg); color: var(--text); min-height: 100vh; padding: 28px 16px; transition: background 0.2s, color 0.2s; }
+    .container { max-width: 780px; margin: 0 auto; }
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+    h1 { font-size: 1.7rem; font-weight: 800; }
+    .theme-btn { background: var(--card); color: var(--text); border: 1px solid var(--border); padding: 8px 14px; border-radius: 10px; cursor: pointer; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+    .tab { background: var(--card); color: var(--muted); border: 1px solid var(--border); padding: 8px 16px; border-radius: 10px; cursor: pointer; font-weight: 600; }
+    .tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 20px; margin-bottom: 18px; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; }
+    input, select, textarea {
+      background: var(--bg); border: 1px solid var(--border); color: var(--text);
+      padding: 11px 13px; border-radius: 10px; font-size: 0.95rem; outline: none;
     }
-    .container { width: 100%; max-width: 720px; }
-    h1 { font-size: 1.9rem; font-weight: 800; margin-bottom: 6px; }
-    .subtitle { color: var(--muted); margin-bottom: 24px; font-size: 0.95rem; }
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 20px;
-      margin-bottom: 20px;
-    }
-    .input-row { display: flex; gap: 10px; }
-    input[type="text"] {
-      flex: 1;
-      background: #0b0d12;
-      border: 1px solid var(--border);
-      color: var(--text);
-      padding: 12px 14px;
-      border-radius: 10px;
-      font-size: 0.95rem;
-      outline: none;
-    }
-    input[type="text"]:focus { border-color: var(--accent); }
-    button {
-      background: var(--accent);
-      color: #fff;
-      border: none;
-      padding: 12px 20px;
-      border-radius: 10px;
-      font-weight: 700;
-      cursor: pointer;
-      transition: 0.15s;
-    }
-    button:hover { background: var(--accent-hover); }
-    button:disabled { opacity: 0.5; cursor: not-allowed; }
-    .meta { display: flex; gap: 16px; margin-top: 18px; align-items: center; }
-    .meta img { width: 160px; border-radius: 10px; object-fit: cover; }
-    .meta-info h2 { font-size: 1.05rem; margin-bottom: 6px; }
-    .meta-info p { color: var(--muted); font-size: 0.85rem; }
-    .controls { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
-    select {
-      flex: 1;
-      min-width: 180px;
-      background: #0b0d12;
-      border: 1px solid var(--border);
-      color: var(--text);
-      padding: 12px;
-      border-radius: 10px;
-      font-size: 0.95rem;
-    }
-    .status { margin-top: 14px; font-size: 0.9rem; color: var(--muted); }
+    input[type="text"], textarea { flex: 1; min-width: 220px; }
+    button.primary { background: var(--accent); color: #fff; border: none; padding: 11px 20px; border-radius: 10px; font-weight: 700; cursor: pointer; }
+    button.primary:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.secondary { background: transparent; color: var(--text); border: 1px solid var(--border); padding: 9px 14px; border-radius: 10px; cursor: pointer; font-weight: 600; }
+    .meta { display: flex; gap: 16px; margin-top: 16px; align-items: center; flex-wrap: wrap; }
+    .meta img { width: 170px; border-radius: 10px; }
+    .progress-wrap { margin-top: 14px; }
+    .progress-bar { height: 10px; background: var(--border); border-radius: 99px; overflow: hidden; }
+    .progress-fill { height: 100%; width: 0%; background: var(--green); transition: width 0.2s; }
+    .status { margin-top: 10px; font-size: 0.9rem; color: var(--muted); }
     .status.ok { color: var(--green); }
     .status.err { color: #f87171; }
-    .history-item {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 10px 0;
-      border-bottom: 1px solid var(--border);
-      font-size: 0.9rem;
-    }
-    .history-item:last-child { border-bottom: none; }
-    .history-item a { color: var(--green); text-decoration: none; font-weight: 600; }
     .hidden { display: none; }
+    .notice { font-size: 0.82rem; color: var(--muted); text-align: center; margin: 16px 0; }
+    footer { text-align: center; font-size: 0.85rem; color: var(--muted); margin-top: 24px; }
+    footer a { color: var(--accent); text-decoration: none; margin: 0 8px; }
+    .item { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 0.9rem; gap: 10px; }
+    .item:last-child { border-bottom: none; }
+    .item a { color: var(--green); font-weight: 600; text-decoration: none; }
   </style>
 </head>
 <body>
   <div class="container">
-    <h1>YouTube Video & Audio Downloader</h1>
-    <p class="subtitle">Unlimited local downloads in all qualities (4K, 1080p, 720p, etc.) or MP3 Audio</p>
+    <header>
+      <div>
+        <h1>YT Downloader Pro</h1>
+        <p style="color:var(--muted);font-size:0.9rem;">4K MP4 • WebM • MP3/M4A • Trim • Shorts • Playlists</p>
+      </div>
+      <button class="theme-btn" onclick="toggleTheme()">🌙 / ☀️</button>
+    </header>
 
-    <div class="card">
-      <div class="input-row">
-        <input id="urlInput" type="text" placeholder="Paste YouTube video URL here..." />
-        <button id="fetchBtn" onclick="fetchInfo()">Fetch</button>
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('single', this)">Single Video / Shorts</button>
+      <button class="tab" onclick="switchTab('playlist', this)">Playlist</button>
+      <button class="tab" onclick="switchTab('batch', this)">Batch URLs</button>
+    </div>
+
+    <!-- SINGLE TAB -->
+    <div id="tab-single" class="card">
+      <div class="row">
+        <input id="urlInput" type="text" placeholder="Paste YouTube, Shorts, or youtu.be URL (auto-fetches)..." />
+        <button class="primary" id="fetchBtn" onclick="fetchInfo()">Fetch</button>
       </div>
 
       <div id="videoBox" class="hidden">
         <div class="meta">
-          <img id="thumb" src="" alt="Thumbnail" />
-          <div class="meta-info">
-            <h2 id="title"></h2>
-            <p id="details"></p>
+          <img id="thumb" src="" alt="Thumbnail" loading="lazy" />
+          <div style="flex:1;">
+            <h2 id="title" style="font-size:1.05rem;margin-bottom:4px;"></h2>
+            <p id="details" style="color:var(--muted);font-size:0.85rem;margin-bottom:8px;"></p>
+            <a id="thumbDl" href="#" download target="_blank" style="color:var(--accent);font-size:0.85rem;font-weight:600;">Download Thumbnail</a>
           </div>
         </div>
 
-        <div class="controls">
-          <select id="qualitySelect"></select>
-          <button id="dlBtn" onclick="startDownload()">Download</button>
+        <div class="row" style="margin-top:14px;">
+          <select id="formatSelect" style="flex:1;">
+            <option value="video:mp4">Video (MP4)</option>
+            <option value="video:webm">Video (WebM)</option>
+            <option value="audio:mp3">Audio Only (MP3)</option>
+            <option value="audio:m4a">Audio Only (M4A)</option>
+          </select>
+          <select id="qualitySelect" style="flex:1;"></select>
+          <select id="subSelect" style="min-width:130px;">
+            <option value="">No Subtitles</option>
+          </select>
+        </div>
+
+        <div class="row" style="margin-top:10px;">
+          <input id="startTime" type="text" placeholder="Trim Start (e.g. 00:30)" />
+          <input id="endTime" type="text" placeholder="Trim End (e.g. 01:00)" />
+          <button class="primary" id="dlBtn" onclick="startSingleDownload()">Download</button>
         </div>
       </div>
 
+      <div id="progWrap" class="progress-wrap hidden">
+        <div class="progress-bar"><div id="progFill" class="progress-fill"></div></div>
+        <p id="progText" class="status"></p>
+      </div>
       <div id="status" class="status"></div>
     </div>
 
+    <!-- PLAYLIST TAB -->
+    <div id="tab-playlist" class="card hidden">
+      <div class="row">
+        <input id="plInput" type="text" placeholder="Paste YouTube Playlist URL..." />
+        <button class="primary" onclick="fetchPlaylist()">Load Playlist</button>
+      </div>
+      <div id="plBox" class="hidden" style="margin-top:14px;">
+        <div class="row" style="margin-bottom:10px;">
+          <button class="secondary" onclick="toggleAllPl(true)">Select All</button>
+          <button class="secondary" onclick="toggleAllPl(false)">Deselect All</button>
+          <button class="primary" onclick="downloadSelectedPl()">Download Selected as ZIP</button>
+        </div>
+        <div id="plList"></div>
+      </div>
+      <div id="plStatus" class="status"></div>
+    </div>
+
+    <!-- BATCH TAB -->
+    <div id="tab-batch" class="card hidden">
+      <textarea id="batchInput" rows="4" placeholder="Paste multiple YouTube URLs (one per line)..."></textarea>
+      <div class="row" style="margin-top:10px;">
+        <button class="primary" onclick="downloadBatch()">Download All as ZIP</button>
+      </div>
+      <div id="batchStatus" class="status"></div>
+    </div>
+
+    <!-- HISTORY -->
     <div id="historyCard" class="card hidden">
-      <h3 style="margin-bottom: 10px; font-size: 1rem;">Downloaded Files</h3>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <h3 style="font-size:1rem;">Recent Downloads</h3>
+        <button class="secondary" onclick="clearHistory()">Clear</button>
+      </div>
       <div id="historyList"></div>
     </div>
+
+    <!-- SEO / HOW TO USE -->
+    <div class="card">
+      <h3 style="margin-bottom:8px;">How to Use</h3>
+      <p style="color:var(--muted);font-size:0.9rem;">1. Paste any YouTube, Shorts, or youtu.be link. 2. Choose MP4, WebM, or MP3/M4A and your preferred quality (up to 4K). 3. Optionally set trim times or subtitles, then click Download.</p>
+    </div>
+
+    <p class="notice">Notice: Only download content you own or have permission to download.</p>
+    <footer>
+      <a href="/legal.html#terms">Terms of Use</a>
+      <a href="/legal.html#privacy">Privacy Policy</a>
+      <a href="/legal.html#dmca">DMCA / Report Abuse</a>
+    </footer>
   </div>
 
   <script>
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+
     const urlInput = document.getElementById("urlInput");
-    const fetchBtn = document.getElementById("fetchBtn");
-    const dlBtn = document.getElementById("dlBtn");
-    const videoBox = document.getElementById("videoBox");
-    const qualitySelect = document.getElementById("qualitySelect");
     const statusEl = document.getElementById("status");
-    const historyCard = document.getElementById("historyCard");
-    const historyList = document.getElementById("historyList");
+    const progWrap = document.getElementById("progWrap");
+    const progFill = document.getElementById("progFill");
+    const progText = document.getElementById("progText");
+
+    function toggleTheme() { document.body.classList.toggle("light"); }
+
+    function switchTab(name, btn) {
+      document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+      btn.classList.add("active");
+      ["single", "playlist", "batch"].forEach(id => {
+        document.getElementById("tab-" + id).classList.toggle("hidden", id !== name);
+      });
+    }
+
+    urlInput.addEventListener("paste", () => setTimeout(fetchInfo, 100));
 
     function setStatus(msg, type = "") {
       statusEl.textContent = msg;
@@ -141,81 +189,159 @@
 
     async function fetchInfo() {
       const url = urlInput.value.trim();
-      if (!url) return setStatus("Please paste a YouTube URL.", "err");
-
-      fetchBtn.disabled = true;
-      videoBox.classList.add("hidden");
-      setStatus("Fetching available qualities...");
-
+      if (!url) return;
+      document.getElementById("videoBox").classList.add("hidden");
+      setStatus("Fetching video info...");
       try {
         const res = await fetch("/api/info", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ url }),
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url })
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Failed to fetch");
 
         document.getElementById("thumb").src = data.thumbnail;
+        document.getElementById("thumbDl").href = data.thumbnail;
         document.getElementById("title").textContent = data.title;
         document.getElementById("details").textContent = `${data.uploader} • ${data.duration}`;
 
-        qualitySelect.innerHTML = "";
-        data.heights.forEach((h) => {
+        const qSel = document.getElementById("qualitySelect");
+        qSel.innerHTML = "";
+        data.qualities.forEach(q => {
           const opt = document.createElement("option");
-          opt.value = `video:${h}`;
-          opt.textContent = `Video — ${h}p (MP4)`;
-          qualitySelect.appendChild(opt);
+          opt.value = q.height;
+          opt.textContent = `${q.height}p` + (q.sizeMB ? ` (~${q.sizeMB} MB)` : "");
+          qSel.appendChild(opt);
         });
-        const audioOpt = document.createElement("option");
-        audioOpt.value = "audio:mp3";
-        audioOpt.textContent = "Audio Only — Best Quality (MP3)";
-        qualitySelect.appendChild(audioOpt);
 
-        videoBox.classList.remove("hidden");
-        setStatus("Ready! Select quality and click Download.", "ok");
-      } catch (err) {
-        setStatus(err.message, "err");
-      } finally {
-        fetchBtn.disabled = false;
+        const sSel = document.getElementById("subSelect");
+        sSel.innerHTML = '<option value="">No Subtitles</option>';
+        (data.subtitles || []).forEach(lang => {
+          const opt = document.createElement("option");
+          opt.value = lang;
+          opt.textContent = `Subtitles (${lang})`;
+          sSel.appendChild(opt);
+        });
+
+        document.getElementById("videoBox").classList.remove("hidden");
+        setStatus("Ready to download.", "ok");
+      } catch (e) {
+        setStatus(e.message, "err");
       }
     }
 
-    async function startDownload() {
-      const url = urlInput.value.trim();
-      const [mode, val] = qualitySelect.value.split(":");
-      dlBtn.disabled = true;
-      setStatus("Downloading & processing... Please wait.");
+    async function pollJob(jobId) {
+      progWrap.classList.remove("hidden");
+      while (true) {
+        const res = await fetch("/api/progress/" + jobId);
+        const job = await res.json();
+        progFill.style.width = (job.progress || 0) + "%";
+        progText.textContent = `${job.progress || 0}% • Speed: ${job.speed || "-"} • ETA: ${job.eta || "-"}`;
+        if (job.status === "done") return job;
+        if (job.status === "error") throw new Error(job.error || "Download failed");
+        await new Promise(r => setTimeout(r, 1000));
+      }
+    }
 
+    async function startSingleDownload() {
+      const url = urlInput.value.trim();
+      const [mode, ext] = document.getElementById("formatSelect").value.split(":");
+      const height = document.getElementById("qualitySelect").value;
+      const start = document.getElementById("startTime").value.trim();
+      const end = document.getElementById("endTime").value.trim();
+      const subLang = document.getElementById("subSelect").value;
+
+      document.getElementById("dlBtn").disabled = true;
+      setStatus("Starting download...");
       try {
         const res = await fetch("/api/download", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            url,
-            mode,
-            height: mode === "video" ? val : null,
-          }),
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url, mode, ext, height, start, end, subLang })
         });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.error || "Download failed");
+        if (!res.ok) throw new Error(data.error);
 
-        setStatus(`Saved: ${data.filename}`, "ok");
-        historyCard.classList.remove("hidden");
-        const item = document.createElement("div");
-        item.className = "history-item";
-        item.innerHTML = `<span>${data.filename}</span><a href="${data.downloadUrl}" download>Save File</a>`;
-        historyList.prepend(item);
-
-        const a = document.createElement("a");
-        a.href = data.downloadUrl;
-        a.download = data.filename;
-        a.click();
-      } catch (err) {
-        setStatus(err.message, "err");
+        const done = await pollJob(data.jobId);
+        setStatus(`Saved: ${done.filename}`, "ok");
+        saveHistory(done.filename, done.downloadUrl);
+        triggerBrowserDownload(done.downloadUrl, done.filename);
+      } catch (e) {
+        setStatus(e.message, "err");
       } finally {
-        dlBtn.disabled = false;
+        document.getElementById("dlBtn").disabled = false;
       }
+    }
+
+    function triggerBrowserDownload(url, filename) {
+      const a = document.createElement("a");
+      a.href = url; a.download = filename; a.click();
+    }
+
+    function saveHistory(filename, downloadUrl) {
+      const hist = JSON.parse(localStorage.getItem("ytdl_history") || "[]");
+      hist.unshift({ filename, downloadUrl });
+      localStorage.setItem("ytdl_history", JSON.stringify(hist.slice(0, 15)));
+      renderHistory();
+    }
+
+    function renderHistory() {
+      const hist = JSON.parse(localStorage.getItem("ytdl_history") || "[]");
+      const card = document.getElementById("historyCard");
+      const list = document.getElementById("historyList");
+      if (!hist.length) return card.classList.add("hidden");
+      card.classList.remove("hidden");
+      list.innerHTML = hist.map(h => `<div class="item"><span>${h.filename}</span><a href="${h.downloadUrl}" download>Save</a></div>`).join("");
+    }
+
+    function clearHistory() { localStorage.removeItem("ytdl_history"); renderHistory(); }
+    renderHistory();
+
+    async function fetchPlaylist() {
+      const url = document.getElementById("plInput").value.trim();
+      const st = document.getElementById("plStatus");
+      st.textContent = "Loading playlist...";
+      const res = await fetch("/api/playlist", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url })
+      });
+      const data = await res.json();
+      if (!res.ok) return st.textContent = data.error;
+      document.getElementById("plBox").classList.remove("hidden");
+      document.getElementById("plList").innerHTML = data.entries.map(e =>
+        `<div class="item"><label><input type="checkbox" class="pl-chk" value="${e.url}" checked /> ${e.title}</label></div>`
+      ).join("");
+      st.textContent = `Loaded ${data.entries.length} videos.`;
+    }
+
+    function toggleAllPl(val) { document.querySelectorAll(".pl-chk").forEach(c => c.checked = val); }
+
+    async function downloadUrlsAsZip(urls, statusTarget) {
+      statusTarget.textContent = `Downloading ${urls.length} items...`;
+      const filenames = [];
+      for (const u of urls) {
+        const res = await fetch("/api/download", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url: u, mode: "video", ext: "mp4", height: "720" })
+        });
+        const { jobId } = await res.json();
+        const done = await pollJob(jobId);
+        filenames.push(done.filename);
+      }
+      const zRes = await fetch("/api/zip", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ filenames })
+      });
+      const zData = await zRes.json();
+      triggerBrowserDownload(zData.downloadUrl, zData.filename);
+      statusTarget.textContent = `ZIP ready: ${zData.filename}`;
+    }
+
+    function downloadSelectedPl() {
+      const urls = [...document.querySelectorAll(".pl-chk:checked")].map(c => c.value);
+      if (urls.length) downloadUrlsAsZip(urls, document.getElementById("plStatus"));
+    }
+
+    function downloadBatch() {
+      const urls = document.getElementById("batchInput").value.split("\n").map(s => s.trim()).filter(Boolean);
+      if (urls.length) downloadUrlsAsZip(urls, document.getElementById("batchStatus"));
     }
   </script>
 </body>
