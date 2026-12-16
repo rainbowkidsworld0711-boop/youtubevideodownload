@@ -70,7 +70,7 @@ YT_CLIENT_STRATEGIES = [
     None,
     "youtube:player_client=tv_embedded,web_embedded",
     "youtube:player_client=ios,mweb",
-    "youtube:player_client=android,web",
+    "youtube:player_client=tv,android,web",
 ]
 
 
