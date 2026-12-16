@@ -1,9 +1,12 @@
+import base64
 import http.server
 import json
 import logging
 import os
 import re
+import shutil
 import subprocess
+import tempfile
 import threading
 import time
 import urllib.parse
@@ -47,12 +50,53 @@ def check_rate_limit(ip: str, limit: int = 30, window: int = 60) -> bool:
     return True
 
 
+COOKIES_FILE = None
+_raw_cookies = os.environ.get("YTDLP_COOKIES", "").strip()
+if _raw_cookies:
+    try:
+        if "# Netscape HTTP Cookie File" not in _raw_cookies and "\t" not in _raw_cookies:
+            _raw_cookies = base64.b64decode(_raw_cookies).decode("utf-8", errors="replace")
+        _cpath = Path(tempfile.gettempdir()) / "yt_cookies.txt"
+        _cpath.write_text(_raw_cookies, encoding="utf-8")
+        COOKIES_FILE = str(_cpath)
+        log.info("Loaded YTDLP_COOKIES from environment.")
+    except Exception as e:
+        log.warning(f"Failed to parse YTDLP_COOKIES: {e}")
+
+YTDLP_PROXY = os.environ.get("YTDLP_PROXY", "").strip()
+HAS_NODE = shutil.which("node") is not None
+
+YT_CLIENT_STRATEGIES = [
+    None,
+    "youtube:player_client=tv_embedded,web_embedded",
+    "youtube:player_client=ios,mweb",
+    "youtube:player_client=android,web",
+]
+
+
+def build_ytdlp_base_cmd(is_youtube: bool = True, extractor_args: str | None = None) -> list[str]:
+    cmd = ["yt-dlp", "--no-warnings"]
+    if HAS_NODE:
+        cmd += ["--js-runtimes", "node"]
+    if YTDLP_PROXY:
+        cmd += ["--proxy", YTDLP_PROXY]
+    if COOKIES_FILE:
+        cmd += ["--cookies", COOKIES_FILE]
+    if is_youtube and extractor_args:
+        cmd += ["--extractor-args", extractor_args]
+    return cmd
+
+
 def friendly_error(stderr: str) -> str:
     s = stderr.lower()
     if "private video" in s:
         return "This video is private and cannot be downloaded."
     if "sign in to confirm your age" in s or "age-restricted" in s:
         return "This video is age-restricted and requires sign-in."
+    if "sign in to confirm you're not a bot" in s or "confirm you’re not a bot" in s:
+        return "YouTube blocked this server IP with a bot check. Configure YTDLP_COOKIES or YTDLP_PROXY on the server."
+    if "failed to extract any player response" in s:
+        return "YouTube temporarily blocked player extraction from this server IP. Please retry or configure YTDLP_COOKIES / YTDLP_PROXY."
     if "video unavailable" in s or "not available" in s:
         return "This video is unavailable or has been removed."
     if "copyright" in s:
@@ -84,50 +128,67 @@ def run_download_job(job_id: str, payload: dict):
     sub_lang = payload.get("subLang")
 
     out_template = str(DOWNLOADS_DIR / f"{job_id}_%(title)s.%(ext)s")
-    cmd = ["yt-dlp", "--no-playlist", "--newline", "--no-warnings", "--extractor-args", "youtube:player_client=android,web"]
+    is_yt = is_valid_youtube_url(url)
+    strategies = YT_CLIENT_STRATEGIES if is_yt else [None]
 
-    if start_time or end_time:
-        section = f"*{start_time or '0'}-{end_time or 'inf'}"
-        cmd += ["--download-sections", section, "--force-keyframes-at-cuts"]
+    def build_dl_cmd(extractor_args: str | None) -> list[str]:
+        cmd = build_ytdlp_base_cmd(is_youtube=is_yt, extractor_args=extractor_args) + ["--no-playlist", "--newline"]
+        if start_time or end_time:
+            section = f"*{start_time or '0'}-{end_time or 'inf'}"
+            cmd += ["--download-sections", section, "--force-keyframes-at-cuts"]
 
-    if mode == "audio":
-        audio_fmt = "m4a" if ext == "m4a" else "mp3"
-        cmd += ["-x", "--audio-format", audio_fmt, "--audio-quality", "0"]
-    else:
-        if ext == "webm":
-            fmt = f"bestvideo[height<={height}][ext=webm]+bestaudio[ext=webm]/best[height<={height}]" if height else "bestvideo[ext=webm]+bestaudio[ext=webm]/best"
-            cmd += ["-f", fmt, "--merge-output-format", "webm"]
+        if mode == "audio":
+            audio_fmt = "m4a" if ext == "m4a" else "mp3"
+            cmd += ["-x", "--audio-format", audio_fmt, "--audio-quality", "0"]
         else:
-            fmt = f"bestvideo[height<={height}]+bestaudio/best[height<={height}]" if height else "bestvideo+bestaudio/best"
-            cmd += ["-f", fmt, "--merge-output-format", "mp4"]
+            if ext == "webm":
+                fmt = f"bestvideo[height<={height}][ext=webm]+bestaudio[ext=webm]/best[height<={height}]" if height else "bestvideo[ext=webm]+bestaudio[ext=webm]/best"
+                cmd += ["-f", fmt, "--merge-output-format", "webm"]
+            else:
+                fmt = f"bestvideo[height<={height}]+bestaudio/best[height<={height}]" if height else "bestvideo+bestaudio/best"
+                cmd += ["-f", fmt, "--merge-output-format", "mp4"]
 
-    if sub_lang:
-        cmd += ["--write-subs", "--write-auto-subs", "--sub-langs", sub_lang, "--sub-format", "srt/vtt"]
+        if sub_lang:
+            cmd += ["--write-subs", "--write-auto-subs", "--sub-langs", sub_lang, "--sub-format", "srt/vtt"]
 
-    cmd += ["-o", out_template, "--print", "after_move:filepath", url]
+        cmd += ["-o", out_template, "--print", "after_move:filepath", url]
+        return cmd
 
     try:
-        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
         filepath = None
+        last_err = ""
         prog_re = re.compile(r"\[download\]\s+(\d+(?:\.\d+)?)%.*?at\s+(\S+)\s+ETA\s+(\S+)")
 
-        for line in proc.stdout:
-            m = prog_re.search(line)
-            if m:
-                with JOBS_LOCK:
-                    JOBS[job_id]["progress"] = float(m.group(1))
-                    JOBS[job_id]["speed"] = m.group(2)
-                    JOBS[job_id]["eta"] = m.group(3)
-            elif line.strip() and not line.startswith("["):
-                candidate = Path(line.strip())
-                if candidate.exists():
-                    filepath = candidate
+        for strat in strategies:
+            cmd = build_dl_cmd(strat)
+            proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+            filepath = None
+            err_lines = []
 
-        proc.wait()
-        if proc.returncode != 0 or not filepath:
+            for line in proc.stdout:
+                m = prog_re.search(line)
+                if m:
+                    with JOBS_LOCK:
+                        JOBS[job_id]["progress"] = float(m.group(1))
+                        JOBS[job_id]["speed"] = m.group(2)
+                        JOBS[job_id]["eta"] = m.group(3)
+                elif line.strip() and not line.startswith("["):
+                    candidate = Path(line.strip())
+                    if candidate.exists():
+                        filepath = candidate
+                    else:
+                        err_lines.append(line.strip())
+
+            proc.wait()
+            if proc.returncode == 0 and filepath:
+                break
+            last_err = "\n".join(err_lines)
+            log.warning(f"Download strategy {strat} failed for {url}: {last_err}")
+
+        if not filepath:
             with JOBS_LOCK:
                 JOBS[job_id]["status"] = "error"
-                JOBS[job_id]["error"] = "Download failed or video is restricted."
+                JOBS[job_id]["error"] = friendly_error(last_err) if last_err else "Download failed or video is restricted."
             return
 
         with JOBS_LOCK:
@@ -184,12 +245,15 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 return self._send_json(200, cached[1])
 
             try:
-                res = subprocess.run(
-                    ["yt-dlp", "--dump-json", "--no-playlist", "--no-warnings", "--extractor-args", "youtube:player_client=android,web", url],
-                    capture_output=True, text=True, timeout=90
-                )
-                if res.returncode != 0:
-                    return self._send_json(400, {"error": friendly_error(res.stderr)})
+                res = None
+                for strat in YT_CLIENT_STRATEGIES:
+                    cmd = build_ytdlp_base_cmd(is_youtube=True, extractor_args=strat) + ["--dump-json", "--no-playlist", url]
+                    res = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+                    if res.returncode == 0 and res.stdout.strip():
+                        break
+                    log.warning(f"Info strategy {strat} failed for {url}: {res.stderr.strip()}")
+                if not res or res.returncode != 0:
+                    return self._send_json(400, {"error": friendly_error(res.stderr if res else "")})
 
                 info = json.loads(res.stdout)
                 formats_map = {}
